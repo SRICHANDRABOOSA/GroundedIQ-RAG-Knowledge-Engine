@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RAG Knowledge Engine</title>
+  <style>
+    :root { font-family: ui-sans-serif, system-ui, sans-serif; color: #e8eef7; background: #0f141c; }
+    body { max-width: 860px; margin: 40px auto; padding: 0 16px; }
+    h1 { font-size: 1.4rem; }
+    textarea { width: 100%; min-height: 90px; background: #1a2230; color: #e8eef7; border: 1px solid #31405a; border-radius: 8px; padding: 12px; }
+    button { margin-top: 8px; background: #3d8bfd; color: #071018; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+    #answer { white-space: pre-wrap; background: #1a2230; border-radius: 8px; padding: 16px; min-height: 80px; }
+    .cite { background: #243044; border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Northline knowledge base</h1>
+  <p>Grounded answers with citations. Load the sample corpus first if this is a fresh boot.</p>
+  <button id="ingest">Ingest sample docs</button>
+  <textarea id="q" placeholder="What is the refund window for unused prepaid freight credit?"></textarea>
+  <button id="ask">Ask</button>
+  <h2>Answer</h2>
+  <div id="answer"></div>
+  <h2>Citations</h2>
+  <div id="cites"></div>
+  <script>
+    const answerEl = document.getElementById("answer");
+    const citesEl = document.getElementById("cites");
+    document.getElementById("ingest").onclick = async () => {
+      const res = await fetch("/ingest/corpus", { method: "POST" });
+      answerEl.textContent = JSON.stringify(await res.json(), null, 2);
+    };
+    document.getElementById("ask").onclick = async () => {
+      answerEl.textContent = "";
+      citesEl.innerHTML = "";
+      const res = await fetch("/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: document.getElementById("q").value, stream: true })
+      });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop();
+        for (const part of parts) {
+          const line = part.replace(/^data: /, "");
+          if (line === "[DONE]") continue;
+          try {
+            const payload = JSON.parse(line);
+            if (payload.token) answerEl.textContent += payload.token;
+            if (payload.citations) {
+              citesEl.innerHTML = payload.citations.map(c =>
+                `<div class="cite"><strong>${c.source}</strong> · ${c.chunk_id}<br>${c.text.slice(0, 280)}</div>`
+              ).join("");
+            }
+          } catch {}
+        }
+      }
+    };
+  </script>
+</body>
+</html>
