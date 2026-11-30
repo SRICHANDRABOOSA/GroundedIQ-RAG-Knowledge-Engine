@@ -1,4 +1,4 @@
-# RAG Knowledge Engine
+# GroundedIQ — RAG Knowledge Engine
 
 Production-style grounded RAG for internal documents: hybrid dense + BM25 search, a rerank layer, citation-enforcing answers, streaming SSE, and an offline eval suite.
 

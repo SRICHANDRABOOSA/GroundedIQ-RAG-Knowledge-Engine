@@ -12,7 +12,7 @@ from config import get_settings
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="RAG Knowledge Engine",
+        title="GroundedIQ — RAG Knowledge Engine",
         description="Grounded retrieval with hybrid search, reranking, citations, and evals.",
         version="0.1.0",
     )
